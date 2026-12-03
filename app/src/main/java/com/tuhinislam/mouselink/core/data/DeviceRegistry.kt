@@ -97,8 +97,9 @@ class DeviceRegistry(
         val now = System.currentTimeMillis()
         val resolvedTransport = transport ?: if (ip.startsWith("169.254.")) "wired" else "wifi"
         var routeChanged = false
+        var uiChanged = false
+        var toPersist: DeviceEntity? = null
 
-        val toPersist: DeviceEntity
         mutex.withLock {
             val existing = peersMap[uuid]
             if (existing != null) {
@@ -118,15 +119,31 @@ class DeviceRegistry(
                 )
                 routeChanged = oldEntity.ipAddress != bestIp
 
+                val nextName = if (name.isNotBlank() && name != "Unknown") name else oldEntity.name
+                val nextFp = fingerprint.ifBlank { oldEntity.fingerprint }
+                val nextPub = publicKeyPem.ifBlank { oldEntity.publicKeyPem }
+                val nextOs = osInfo.ifBlank { oldEntity.osInfo }
+
+                val metadataChanged = !existing.isOnline ||
+                    oldEntity.name != nextName ||
+                    oldEntity.ipAddress != bestIp ||
+                    oldEntity.port != controlPort ||
+                    oldEntity.filePort != filePort ||
+                    oldEntity.fingerprint != nextFp ||
+                    oldEntity.publicKeyPem != nextPub ||
+                    oldEntity.osInfo != nextOs ||
+                    existing.transportLabel != bestLabel
+
+                val shouldSaveDb = metadataChanged || (now - oldEntity.lastSeenEpoch >= 60_000L)
                 val updatedEntity = oldEntity.copy(
-                    name = if (name.isNotBlank() && name != "Unknown") name else oldEntity.name,
-                    fingerprint = fingerprint.ifBlank { oldEntity.fingerprint },
-                    publicKeyPem = publicKeyPem.ifBlank { oldEntity.publicKeyPem },
+                    name = nextName,
+                    fingerprint = nextFp,
+                    publicKeyPem = nextPub,
                     ipAddress = bestIp,
                     port = controlPort,
                     filePort = filePort,
-                    osInfo = osInfo.ifBlank { oldEntity.osInfo },
-                    lastSeenEpoch = now
+                    osInfo = nextOs,
+                    lastSeenEpoch = if (shouldSaveDb) now else oldEntity.lastSeenEpoch
                 )
                 peersMap[uuid] = existing.copy(
                     entity = updatedEntity,
@@ -138,7 +155,11 @@ class DeviceRegistry(
                     wifiLastSeenMs = newWifiTs,
                     transportLabel = bestLabel
                 )
-                toPersist = updatedEntity
+                if (shouldSaveDb) toPersist = updatedEntity
+                if (metadataChanged) {
+                    uiChanged = true
+                    emitPeersLocked()
+                }
             } else {
                 val entity = DeviceEntity(
                     uuid = uuid,
@@ -167,10 +188,13 @@ class DeviceRegistry(
                     transportLabel = if (isWired) "Wired LAN" else "Wi-Fi"
                 )
                 toPersist = entity
+                uiChanged = true
+                emitPeersLocked()
             }
-            emitPeersLocked()
         }
-        deviceDao.upsert(toPersist)
+        if (toPersist != null) {
+            deviceDao.upsert(toPersist!!)
+        }
         if (routeChanged) {
             onRouteChanged?.invoke(uuid)
         }
@@ -180,7 +204,7 @@ class DeviceRegistry(
         if (uuid.isBlank() || uuid == selfUuid) return
         val now = System.currentTimeMillis()
         var routeChanged = false
-        var updated: DeviceEntity? = null
+        var updatedToSave: DeviceEntity? = null
 
         mutex.withLock {
             val existing = peersMap[uuid] ?: return
@@ -206,7 +230,12 @@ class DeviceRegistry(
                 nextLabel = bestLabel
             }
 
-            val entity = existing.entity.copy(ipAddress = nextIp, lastSeenEpoch = now)
+            val uiChanged = !existing.isOnline || routeChanged || nextLabel != existing.transportLabel
+            val shouldSaveDb = uiChanged || (now - existing.entity.lastSeenEpoch >= 60_000L)
+            val entity = existing.entity.copy(
+                ipAddress = nextIp,
+                lastSeenEpoch = if (shouldSaveDb) now else existing.entity.lastSeenEpoch
+            )
             peersMap[uuid] = existing.copy(
                 entity = entity,
                 isOnline = true,
@@ -217,12 +246,12 @@ class DeviceRegistry(
                 wifiLastSeenMs = nextWifiTs,
                 transportLabel = nextLabel
             )
-            updated = entity
-            emitPeersLocked()
+            if (shouldSaveDb) updatedToSave = entity
+            if (uiChanged) emitPeersLocked()
         }
 
-        if (updated != null) {
-            deviceDao.upsert(updated!!)
+        if (updatedToSave != null) {
+            deviceDao.upsert(updatedToSave!!)
         }
         if (routeChanged) {
             onRouteChanged?.invoke(uuid)
@@ -343,11 +372,13 @@ class DeviceRegistry(
     }
 
     private fun emitPeersLocked() {
+        // Stable deterministic sort: NEVER sort by lastSeenEpoch (which flips order every 2s beacon)
         _peers.value = peersMap.values.sortedWith(
             compareByDescending<ManagedPeer> { it.isOnline && it.entity.isTrusted }
                 .thenByDescending { it.isOnline }
                 .thenByDescending { it.entity.isTrusted }
-                .thenByDescending { it.entity.lastSeenEpoch }
+                .thenBy { it.entity.name.lowercase() }
+                .thenBy { it.entity.uuid }
         )
     }
 }

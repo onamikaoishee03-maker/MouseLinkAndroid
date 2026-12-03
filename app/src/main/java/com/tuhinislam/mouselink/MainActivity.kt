@@ -299,6 +299,7 @@ private fun MouseLinkRoot(viewModel: MouseLinkViewModel) {
                     2 -> FilesScreen(
                         peers = peers,
                         selectedTargetUuid = selectedTargetUuid,
+                        downloadTreeUri = settings.downloadTreeUri,
                         activeTransfers = activeTransfers,
                         history = transferHistory,
                         onSelectTargetPeer = viewModel::selectTargetPeer,
@@ -308,7 +309,8 @@ private fun MouseLinkRoot(viewModel: MouseLinkViewModel) {
                         onResumeTransfer = viewModel::resumeTransfer,
                         onCancelTransfer = viewModel::cancelTransfer,
                         onDeleteHistoryIds = viewModel::deleteTransferHistory,
-                        onClearAllHistory = viewModel::clearAllTransferHistory
+                        onClearAllHistory = viewModel::clearAllTransferHistory,
+                        onGoToDevices = { selectedTab = 1 }
                     )
                     3 -> ClipboardScreen(
                         history = clipboardHistory,

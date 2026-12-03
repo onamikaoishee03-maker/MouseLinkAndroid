@@ -12,4 +12,5 @@
 *.aab
 *.keystore
 !debug.keystore
+!mouselink.keystore
 release_assets/

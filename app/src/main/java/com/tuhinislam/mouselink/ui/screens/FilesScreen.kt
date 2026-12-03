@@ -1,7 +1,10 @@
 package com.tuhinislam.mouselink.ui.screens
 
+import android.app.DownloadManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -64,6 +67,7 @@ import java.util.Locale
 fun FilesScreen(
     peers: List<ManagedPeer>,
     selectedTargetUuid: String?,
+    downloadTreeUri: String,
     activeTransfers: Map<String, ActiveTransferItem>,
     history: List<TransferHistoryEntity>,
     onSelectTargetPeer: (String) -> Unit,
@@ -73,14 +77,16 @@ fun FilesScreen(
     onResumeTransfer: (String) -> Unit,
     onCancelTransfer: (String) -> Unit,
     onDeleteHistoryIds: (List<String>) -> Unit,
-    onClearAllHistory: () -> Unit
+    onClearAllHistory: () -> Unit,
+    onGoToDevices: () -> Unit
 ) {
     val pal = LocalMouseLinkPalette.current
     val context = LocalContext.current
     val trustedPeers = peers.filter { it.entity.isTrusted && !it.entity.isBlocked }
-    val activeTargetUuid = selectedTargetUuid?.takeIf { uid -> trustedPeers.any { it.entity.uuid == uid } }
-        ?: trustedPeers.firstOrNull { it.isOnline }?.entity?.uuid
-        ?: trustedPeers.firstOrNull()?.entity?.uuid
+    val selectedPeer = trustedPeers.firstOrNull { it.entity.uuid == selectedTargetUuid }
+        ?: trustedPeers.firstOrNull { it.isOnline }
+        ?: trustedPeers.firstOrNull()
+    val activeTargetUuid = selectedPeer?.entity?.uuid
 
     var filterTab by remember { mutableStateOf("all") } // "all", "outgoing", "incoming"
     var selectionMode by remember { mutableStateOf(false) }
@@ -105,6 +111,12 @@ fun FilesScreen(
     val filteredHistory = history
         .filter { filterTab == "all" || it.direction == filterTab }
 
+    val saveLocationLabel = if (downloadTreeUri.isBlank()) {
+        "Internal Storage / Download / MouseLink"
+    } else {
+        Uri.parse(downloadTreeUri).lastPathSegment?.replace(":", " / ") ?: "Custom Download Folder"
+    }
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -115,12 +127,13 @@ fun FilesScreen(
         item {
             Text("Files & History", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = pal.text)
             Text(
-                "Unlimited local Wi-Fi & Wired LAN streaming (1 MB chunks, SHA-256 verified).",
+                "Choose target PC, stream unlimited files/folders, and open received folder.",
                 fontSize = 12.sp,
                 color = pal.textSecondary
             )
         }
 
+        // Destination PC Selection Card
         item {
             Card(
                 colors = CardDefaults.cardColors(containerColor = pal.surface),
@@ -128,32 +141,68 @@ fun FilesScreen(
                 shape = RoundedCornerShape(16.dp)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text("Send To PC", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = pal.text)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Destination PC (Send To):", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = pal.text)
+                        if (selectedPeer != null) {
+                            Surface(
+                                color = if (selectedPeer.isOnline) pal.successSoft else pal.surfaceAlt,
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text(
+                                    text = "${selectedPeer.entity.name} • ${if (selectedPeer.isOnline) selectedPeer.transportLabel else "Offline"}",
+                                    color = if (selectedPeer.isOnline) pal.success else pal.textSecondary,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+                    }
+
                     Spacer(Modifier.height(8.dp))
                     if (trustedPeers.isEmpty()) {
                         Text(
-                            "Pair a PC in the Devices tab before sending files.",
+                            "No paired PCs yet. Pair a PC in Devices to choose where files go.",
                             fontSize = 12.sp,
                             color = pal.textSecondary
                         )
+                        Spacer(Modifier.height(8.dp))
+                        FilledTonalButton(onClick = onGoToDevices) {
+                            Text("Pair a PC Now", fontSize = 12.sp)
+                        }
                     } else {
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             trustedPeers.forEach { peer ->
+                                val isSelected = peer.entity.uuid == activeTargetUuid
                                 FilterChip(
-                                    selected = peer.entity.uuid == activeTargetUuid,
+                                    selected = isSelected,
                                     onClick = { onSelectTargetPeer(peer.entity.uuid) },
                                     label = {
                                         Text(
-                                            text = if (peer.isOnline) "${peer.entity.name} ●" else peer.entity.name,
+                                            text = if (peer.isOnline) "${peer.entity.name} (${peer.transportLabel})" else "${peer.entity.name} (Offline)",
                                             fontSize = 12.sp
                                         )
                                     }
                                 )
                             }
                         }
+
+                        if (selectedPeer != null) {
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = "Target IP: ${selectedPeer.entity.ipAddress}:${selectedPeer.entity.filePort}",
+                                fontSize = 11.sp,
+                                color = pal.textSecondary
+                            )
+                        }
+
                         Spacer(Modifier.height(12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                             Button(
@@ -183,6 +232,42 @@ fun FilesScreen(
             }
         }
 
+        // Received Folder Location & Open Folder Button
+        item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = pal.surface),
+                border = BorderStroke(1.dp, pal.border),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                        Text("Received Files Folder", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = pal.text)
+                        Text(
+                            text = saveLocationLabel,
+                            fontSize = 11.sp,
+                            color = pal.textSecondary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    FilledTonalButton(
+                        onClick = { openMouseLinkFolder(context, downloadTreeUri) },
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(MouseLinkIcons.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Open Folder", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -198,7 +283,7 @@ fun FilesScreen(
                     FilterChip(
                         selected = filterTab == "outgoing",
                         onClick = { filterTab = "outgoing" },
-                        label = { Text("Sending", fontSize = 12.sp) }
+                        label = { Text("Sent", fontSize = 12.sp) }
                     )
                     FilterChip(
                         selected = filterTab == "incoming",
@@ -207,14 +292,12 @@ fun FilesScreen(
                     )
                 }
 
-                Row {
-                    if (filteredHistory.isNotEmpty()) {
-                        TextButton(onClick = {
-                            selectionMode = !selectionMode
-                            if (!selectionMode) selectedIds.clear()
-                        }) {
-                            Text(if (selectionMode) "Done" else "Mark", fontSize = 12.sp)
-                        }
+                if (filteredHistory.isNotEmpty()) {
+                    TextButton(onClick = {
+                        selectionMode = !selectionMode
+                        if (!selectionMode) selectedIds.clear()
+                    }) {
+                        Text(if (selectionMode) "Done" else "Mark", fontSize = 12.sp)
                     }
                 }
             }
@@ -260,6 +343,7 @@ fun FilesScreen(
             items(liveList, key = { it.transferId }) { tx ->
                 val progress = if (tx.fileSize > 0) (tx.bytesTransferred.toFloat() / tx.fileSize.toFloat()).coerceIn(0f, 1f) else 0f
                 val mbSec = tx.speedBytesPerSec / (1024.0 * 1024.0)
+                val dirLabel = if (tx.direction == "outgoing") "Sending → ${tx.peerName}" else "Receiving ← ${tx.peerName}"
                 Card(
                     colors = CardDefaults.cardColors(containerColor = pal.surface),
                     border = BorderStroke(1.dp, pal.border),
@@ -277,7 +361,7 @@ fun FilesScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(tx.filename, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = pal.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(
-                                    "${tx.peerName} • ${formatBytes(tx.bytesTransferred)} / ${formatBytes(tx.fileSize)} • ${String.format(Locale.US, "%.1f MB/s", mbSec)}",
+                                    "$dirLabel • ${formatBytes(tx.bytesTransferred)} / ${formatBytes(tx.fileSize)} • ${String.format(Locale.US, "%.1f MB/s", mbSec)}",
                                     fontSize = 11.sp,
                                     color = pal.textSecondary
                                 )
@@ -336,6 +420,18 @@ fun FilesScreen(
         } else {
             items(filteredHistory, key = { it.transferId }) { item ->
                 val isMarked = item.transferId in selectedIds
+                val peerDisplay = item.deviceName.ifBlank { "PC" }
+                val directionSubtitle = if (item.direction == "outgoing") {
+                    "Sent → $peerDisplay"
+                } else {
+                    "Received ← $peerDisplay"
+                }
+                val locationInfo = when {
+                    item.direction == "incoming" && !item.localPath.isNullOrBlank() -> "Saved: ${item.localPath}"
+                    item.direction == "incoming" -> "Saved: Download/MouseLink"
+                    else -> "Sent from Phone"
+                }
+
                 Card(
                     colors = CardDefaults.cardColors(containerColor = pal.surface),
                     border = BorderStroke(1.dp, pal.border),
@@ -381,41 +477,42 @@ fun FilesScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "${item.deviceName.ifBlank { item.direction }} • ${formatBytes(item.fileSize)} • ${item.status}",
+                                text = "$directionSubtitle • ${formatBytes(item.fileSize)} • ${item.status}",
                                 fontSize = 11.sp,
                                 color = if (item.status == TransferStatus.FAILED) pal.danger else pal.textSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
+                            Text(
+                                text = locationInfo,
+                                fontSize = 10.sp,
+                                color = pal.accent,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
 
-                        if (!selectionMode && item.direction == "incoming" && item.status == TransferStatus.COMPLETED && !item.contentUri.isNullOrBlank()) {
-                            IconButton(onClick = {
-                                runCatching {
-                                    val uri = Uri.parse(item.contentUri)
-                                    val intent = Intent(Intent.ACTION_VIEW).apply {
-                                        setDataAndType(uri, context.contentResolver.getType(uri) ?: "*/*")
-                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                    }
-                                    context.startActivity(Intent.createChooser(intent, "Open File"))
-                                }.onFailure {
-                                    Toast.makeText(context, "Saved in Downloads/MouseLink", Toast.LENGTH_SHORT).show()
+                        if (!selectionMode && item.status == TransferStatus.COMPLETED) {
+                            if (!item.contentUri.isNullOrBlank()) {
+                                IconButton(onClick = {
+                                    openSingleUri(context, item.contentUri)
+                                }) {
+                                    Icon(MouseLinkIcons.OpenInNew, contentDescription = "Open File", tint = pal.accent)
                                 }
-                            }) {
-                                Icon(MouseLinkIcons.OpenInNew, contentDescription = "Open", tint = pal.accent)
                             }
-                            IconButton(onClick = {
-                                runCatching {
-                                    val uri = Uri.parse(item.contentUri)
-                                    val intent = Intent(Intent.ACTION_SEND).apply {
-                                        type = context.contentResolver.getType(uri) ?: "*/*"
-                                        putExtra(Intent.EXTRA_STREAM, uri)
-                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                    }
-                                    context.startActivity(Intent.createChooser(intent, "Share File"))
+                            if (item.direction == "incoming") {
+                                IconButton(onClick = {
+                                    openMouseLinkFolder(context, downloadTreeUri)
+                                }) {
+                                    Icon(MouseLinkIcons.FolderOpen, contentDescription = "Open Folder", tint = pal.textSecondary)
                                 }
-                            }) {
-                                Icon(MouseLinkIcons.Share, contentDescription = "Share", tint = pal.textSecondary)
+                            }
+                            if (!item.contentUri.isNullOrBlank()) {
+                                IconButton(onClick = {
+                                    shareSingleUri(context, item.contentUri)
+                                }) {
+                                    Icon(MouseLinkIcons.Share, contentDescription = "Share File", tint = pal.textSecondary)
+                                }
                             }
                         }
                     }
@@ -423,6 +520,84 @@ fun FilesScreen(
             }
         }
     }
+}
+
+private fun openSingleUri(context: Context, uriStr: String) {
+    runCatching {
+        val uri = Uri.parse(uriStr)
+        val mime = context.contentResolver.getType(uri) ?: "*/*"
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, mime)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(intent, "Open File"))
+    }.onFailure {
+        Toast.makeText(context, "Cannot open file directly; check Downloads/MouseLink", Toast.LENGTH_SHORT).show()
+    }
+}
+
+private fun shareSingleUri(context: Context, uriStr: String) {
+    runCatching {
+        val uri = Uri.parse(uriStr)
+        val mime = context.contentResolver.getType(uri) ?: "*/*"
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = mime
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(intent, "Share File"))
+    }
+}
+
+fun openMouseLinkFolder(context: Context, customTreeUri: String) {
+    val attempts = mutableListOf<Intent>()
+    if (customTreeUri.isNotBlank()) {
+        runCatching {
+            val tree = Uri.parse(customTreeUri)
+            val docId = DocumentsContract.getTreeDocumentId(tree)
+            val docUri = DocumentsContract.buildDocumentUriUsingTree(tree, docId)
+            attempts.add(
+                Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(docUri, DocumentsContract.Document.MIME_TYPE_DIR)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+            )
+        }
+    }
+    // Deep link to Internal Storage / Download / MouseLink in Android Files app
+    val downloadMouseLinkUri = Uri.parse(
+        "content://com.android.externalstorage.documents/document/primary%3ADownload%2FMouseLink"
+    )
+    attempts.add(
+        Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(downloadMouseLinkUri, DocumentsContract.Document.MIME_TYPE_DIR)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+    )
+    // Fallback to Android Downloads app
+    attempts.add(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS))
+    // Fallback to Downloads documents root
+    attempts.add(
+        Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(
+                Uri.parse("content://com.android.externalstorage.documents/document/primary%3ADownload"),
+                DocumentsContract.Document.MIME_TYPE_DIR
+            )
+        }
+    )
+
+    for (intent in attempts) {
+        val opened = runCatching {
+            context.startActivity(intent)
+            true
+        }.getOrDefault(false)
+        if (opened) return
+    }
+    Toast.makeText(
+        context,
+        "Files saved in Internal Storage > Download > MouseLink",
+        Toast.LENGTH_LONG
+    ).show()
 }
 
 fun formatBytes(bytes: Long): String {

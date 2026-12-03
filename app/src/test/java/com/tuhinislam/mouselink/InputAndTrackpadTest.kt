@@ -77,5 +77,26 @@ class InputAndTrackpadTest {
         assertEquals(2, backCount)
         assertTrue(diffEvents.any { it.vk == 'P'.code && it.down == true })
         assertTrue(diffEvents.any { it.vk == '1'.code && it.down == true })
+
+        // Win + R combo verification
+        val winR = WindowsVirtualKeys.winKeyCombo('R'.code)
+        assertEquals(4, winR.size)
+        assertEquals(WindowsVirtualKeys.VK_LWIN, winR[0].vk)
+        assertEquals(true, winR[0].extended)
+        assertEquals(true, winR[0].down)
+        assertEquals('R'.code, winR[1].vk)
+        assertEquals(true, winR[1].down)
+        assertEquals(false, winR[2].down)
+        assertEquals(WindowsVirtualKeys.VK_LWIN, winR[3].vk)
+        assertEquals(false, winR[3].down)
+
+        // Ctrl + Shift + Esc & Alt + F4 verification
+        val taskMgr = WindowsVirtualKeys.multiCombo(
+            listOf(WindowsVirtualKeys.VK_LCONTROL to false, WindowsVirtualKeys.VK_LSHIFT to false),
+            WindowsVirtualKeys.VK_ESCAPE
+        )
+        assertEquals(6, taskMgr.size)
+        assertEquals(0x73, WindowsVirtualKeys.functionKeyVk(4))
+        assertEquals(0x7B, WindowsVirtualKeys.functionKeyVk(12))
     }
 }

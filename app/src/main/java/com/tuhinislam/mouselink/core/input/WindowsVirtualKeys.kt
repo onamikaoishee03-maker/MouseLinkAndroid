@@ -90,12 +90,14 @@ object WindowsVirtualKeys {
         val stroke = mapChar(ch) ?: return emptyList()
         val events = mutableListOf<InputEventMessage>()
         val shiftAlreadyHeld = (VK_LSHIFT in activeModifiers || VK_RSHIFT in activeModifiers || VK_SHIFT in activeModifiers)
-        if (stroke.needsShift && !shiftAlreadyHeld) {
+        val nonShiftModHeld = (VK_LCONTROL in activeModifiers || VK_LMENU in activeModifiers || VK_LWIN in activeModifiers)
+        // When user presses Shift+key via soft keyboard while Win/Ctrl/Alt is active, only add Shift if uppercase
+        if (stroke.needsShift && !shiftAlreadyHeld && !nonShiftModHeld) {
             events.add(InputEventMessage(action = "key", vk = VK_LSHIFT, scan = 0x2A, down = true, extended = false))
         }
         events.add(InputEventMessage(action = "key", vk = stroke.vk, scan = stroke.scan, down = true, extended = stroke.extended))
         events.add(InputEventMessage(action = "key", vk = stroke.vk, scan = stroke.scan, down = false, extended = stroke.extended))
-        if (stroke.needsShift && !shiftAlreadyHeld) {
+        if (stroke.needsShift && !shiftAlreadyHeld && !nonShiftModHeld) {
             events.add(InputEventMessage(action = "key", vk = VK_LSHIFT, scan = 0x2A, down = false, extended = false))
         }
         return events
@@ -106,12 +108,31 @@ object WindowsVirtualKeys {
         InputEventMessage(action = "key", vk = vk, scan = scan, down = false, extended = extended)
     )
 
-    fun combo(modifierVk: Int, modifierExt: Boolean, targetVk: Int): List<InputEventMessage> = listOf(
-        InputEventMessage(action = "key", vk = modifierVk, scan = 0, down = true, extended = modifierExt),
-        InputEventMessage(action = "key", vk = targetVk, scan = 0, down = true, extended = false),
-        InputEventMessage(action = "key", vk = targetVk, scan = 0, down = false, extended = false),
-        InputEventMessage(action = "key", vk = modifierVk, scan = 0, down = false, extended = modifierExt)
-    )
+    fun combo(modifierVk: Int, modifierExt: Boolean, targetVk: Int, targetExt: Boolean = false): List<InputEventMessage> =
+        multiCombo(listOf(modifierVk to modifierExt), targetVk, targetExt)
+
+    fun multiCombo(
+        modifiers: List<Pair<Int, Boolean>>,
+        targetVk: Int,
+        targetExt: Boolean = false,
+        targetScan: Int = 0
+    ): List<InputEventMessage> {
+        val events = mutableListOf<InputEventMessage>()
+        for ((modVk, modExt) in modifiers) {
+            events.add(InputEventMessage(action = "key", vk = modVk, scan = 0, down = true, extended = modExt))
+        }
+        events.add(InputEventMessage(action = "key", vk = targetVk, scan = targetScan, down = true, extended = targetExt))
+        events.add(InputEventMessage(action = "key", vk = targetVk, scan = targetScan, down = false, extended = targetExt))
+        for ((modVk, modExt) in modifiers.asReversed()) {
+            events.add(InputEventMessage(action = "key", vk = modVk, scan = 0, down = false, extended = modExt))
+        }
+        return events
+    }
+
+    fun winKeyCombo(letterOrVk: Int, targetExt: Boolean = false): List<InputEventMessage> =
+        combo(VK_LWIN, modifierExt = true, targetVk = letterOrVk, targetExt = targetExt)
+
+    fun functionKeyVk(index1To12: Int): Int = VK_F1 + (index1To12.coerceIn(1, 12) - 1)
 }
 
 /**
