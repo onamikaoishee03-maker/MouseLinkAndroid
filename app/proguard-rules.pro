@@ -1,0 +1,5 @@
+-keepattributes *Annotation*
+-keepattributes Signature
+-keep class com.tuhinislam.mouselink.core.protocol.** { *; }
+-keep class com.tuhinislam.mouselink.core.data.** { *; }
+-dontwarn org.bouncycastle.**

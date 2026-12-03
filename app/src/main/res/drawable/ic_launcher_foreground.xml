@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Soft subtle depth shadow under mouse silhouette -->
+    <path
+        android:fillColor="#26004096"
+        android:pathData="M54,28.5c10.77,0 19.5,8.73 19.5,19.5v16c0,10.77 -8.73,19.5 -19.5,19.5s-19.5,-8.73 -19.5,-19.5V48C34.5,37.23 43.23,28.5 54,28.5z" />
+
+    <!-- Minimal white mouse silhouette -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M54,26.5c10.77,0 19.5,8.73 19.5,19.5v16c0,10.77 -8.73,19.5 -19.5,19.5s-19.5,-8.73 -19.5,-19.5V46C34.5,35.23 43.23,26.5 54,26.5z" />
+
+    <!-- Minimalist horizontal button divider -->
+    <path
+        android:pathData="M40.5,49.5L67.5,49.5"
+        android:strokeWidth="1.6"
+        android:strokeColor="#55249CFF"
+        android:strokeLineCap="round" />
+
+    <!-- Minimalist vertical scroll wheel cutout -->
+    <path
+        android:fillColor="#FF249CFF"
+        android:pathData="M54,35.5c1.79,0 3.25,1.46 3.25,3.25v6c0,1.79 -1.46,3.25 -3.25,3.25s-3.25,-1.46 -3.25,-3.25v-6C50.75,36.96 52.21,35.5 54,35.5z" />
+</vector>

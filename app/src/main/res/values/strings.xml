@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Mouse Link</string>
+    <string name="tile_send_clipboard">Send Clipboard to PC</string>
+    <string name="service_channel_name">Mouse Link Connection &amp; Transfers</string>
+    <string name="transfer_channel_name">Incoming File Approvals</string>
+</resources>
