@@ -16,5 +16,10 @@
     <init>(android.app.Application);
 }
 
+# Preserve Room Database & DAO implementations under R8
+-keep class * extends androidx.room.RoomDatabase { *; }
+-keep @androidx.room.Entity class * { *; }
+-keep @androidx.room.Dao interface * { *; }
+
 -dontwarn kotlinx.serialization.**
 -dontwarn java.lang.invoke.*

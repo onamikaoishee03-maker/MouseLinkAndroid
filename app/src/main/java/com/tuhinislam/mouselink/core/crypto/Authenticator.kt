@@ -94,11 +94,23 @@ class Authenticator(
             return (emLen - hashDigestLenBytes - 2).coerceAtLeast(0)
         }
 
+        private fun createPssSignature(saltLen: Int): Signature {
+            val spec = PSSParameterSpec("SHA-256", "MGF1", MGF1ParameterSpec.SHA256, saltLen, 1)
+            for (alg in listOf("SHA256withRSA/PSS", "RSASSA-PSS")) {
+                try {
+                    val sig = Signature.getInstance(alg)
+                    sig.setParameter(spec)
+                    return sig
+                } catch (_: Exception) {
+                }
+            }
+            throw IllegalStateException("No RSA-PSS SHA-256 Signature provider available")
+        }
+
         fun signPssSha256(data: ByteArray, privateKey: PrivateKey): ByteArray {
             val modBits = (privateKey as? RSAPrivateKey)?.modulus?.bitLength() ?: ProtocolConstants.RSA_KEY_BITS
             val saltLen = maxPssSaltLengthBytes(modBits)
-            val sig = Signature.getInstance("SHA256withRSA/PSS")
-            sig.setParameter(PSSParameterSpec("SHA-256", "MGF1", MGF1ParameterSpec.SHA256, saltLen, 1))
+            val sig = createPssSignature(saltLen)
             sig.initSign(privateKey)
             sig.update(data)
             return sig.sign()
@@ -107,8 +119,7 @@ class Authenticator(
         fun verifyPssSha256(data: ByteArray, signatureBytes: ByteArray, publicKey: PublicKey): Boolean {
             val modBits = (publicKey as? RSAPublicKey)?.modulus?.bitLength() ?: ProtocolConstants.RSA_KEY_BITS
             val saltLen = maxPssSaltLengthBytes(modBits)
-            val sig = Signature.getInstance("SHA256withRSA/PSS")
-            sig.setParameter(PSSParameterSpec("SHA-256", "MGF1", MGF1ParameterSpec.SHA256, saltLen, 1))
+            val sig = createPssSignature(saltLen)
             sig.initVerify(publicKey)
             sig.update(data)
             return sig.verify(signatureBytes)
