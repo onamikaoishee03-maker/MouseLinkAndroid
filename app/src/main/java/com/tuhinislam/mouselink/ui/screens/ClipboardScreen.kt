@@ -18,12 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.ContentPasteGo
-import androidx.compose.material.icons.rounded.DeleteSweep
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -49,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tuhinislam.mouselink.core.data.ClipboardHistoryEntity
 import com.tuhinislam.mouselink.ui.theme.LocalMouseLinkPalette
+import com.tuhinislam.mouselink.ui.theme.MouseLinkIcons
 import java.io.File
 
 @Composable
@@ -99,7 +94,7 @@ fun ClipboardScreen(
                         border = BorderStroke(1.dp, pal.border),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Icon(Icons.Rounded.DeleteSweep, contentDescription = null, tint = pal.danger, modifier = Modifier.size(16.dp))
+                        Icon(MouseLinkIcons.DeleteSweep, contentDescription = null, tint = pal.danger, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
                         Text("Clear", color = pal.danger, fontSize = 12.sp)
                     }
@@ -120,7 +115,7 @@ fun ClipboardScreen(
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(Icons.Rounded.ContentPasteGo, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(MouseLinkIcons.ContentPasteGo, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text("Send Phone Clipboard to PC", fontWeight = FontWeight.SemiBold)
                     }
@@ -146,7 +141,7 @@ fun ClipboardScreen(
                             enabled = draftText.isNotBlank(),
                             shape = RoundedCornerShape(12.dp)
                         ) {
-                            Icon(Icons.Rounded.Send, contentDescription = "Send", modifier = Modifier.size(18.dp))
+                            Icon(MouseLinkIcons.Send, contentDescription = "Send", modifier = Modifier.size(18.dp))
                         }
                     }
                 }
@@ -157,7 +152,7 @@ fun ClipboardScreen(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                leadingIcon = { Icon(MouseLinkIcons.Search, contentDescription = null) },
                 placeholder = { Text("Search clipboard history…", fontSize = 13.sp) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
@@ -208,11 +203,11 @@ fun ClipboardScreen(
                                 )
                             }
                             IconButton(onClick = { onCopyItem(item) }) {
-                                Icon(Icons.Rounded.ContentCopy, contentDescription = "Copy", tint = pal.accent)
+                                Icon(MouseLinkIcons.ContentCopy, contentDescription = "Copy", tint = pal.accent)
                             }
                             if (item.contentType == "text" && !item.textContent.isNullOrBlank()) {
                                 IconButton(onClick = { onSendCustomText(item.textContent) }) {
-                                    Icon(Icons.Rounded.Send, contentDescription = "Send to PC", tint = pal.textSecondary)
+                                    Icon(MouseLinkIcons.Send, contentDescription = "Send to PC", tint = pal.textSecondary)
                                 }
                             }
                         }

@@ -2,6 +2,7 @@ package com.tuhinislam.mouselink.ui.state
 
 import android.app.Application
 import android.net.Uri
+import android.os.Build
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.tuhinislam.mouselink.MouseLinkApplication
@@ -26,6 +27,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -44,18 +46,43 @@ data class OutgoingPairFeedback(
     val isInProgress: Boolean = false
 )
 
+data class IdentitySnapshot(
+    val deviceName: String = "${Build.MANUFACTURER} ${Build.MODEL}".trim(),
+    val deviceUuid: String = "initializing...",
+    val fingerprint: String = "initializing..."
+)
+
 class MouseLinkViewModel(application: Application) : AndroidViewModel(application) {
     val engine: MouseLinkEngine = (application as MouseLinkApplication).engine
 
-    val peers: StateFlow<List<ManagedPeer>> = engine.deviceRegistry.peers
     val settings: StateFlow<AppSettings> = engine.settingsRepo.settings
-    val activeInterfaces: StateFlow<List<LocalInterfaceInfo>> = engine.discoveryEngine.activeInterfaces
-    val isScanning: StateFlow<Boolean> = engine.discoveryEngine.isScanning
-    val activeTransfers: StateFlow<Map<String, ActiveTransferItem>> = engine.fileTransfer.activeTransfers
-    val streamState: StateFlow<ScreenStreamUiState> = engine.screenStreamClient.uiState
-    val pendingPairingPrompt: StateFlow<PendingPairingRequest?> = engine.controlChannel.pendingPairingPrompt
-    val pendingApprovalPrompt: StateFlow<IncomingTransferApproval?> = engine.fileTransfer.pendingApprovalPrompt
-    val clipboardBanner: StateFlow<String?> = engine.clipboardSync.statusBanner
+
+    private val _peers = MutableStateFlow<List<ManagedPeer>>(emptyList())
+    val peers: StateFlow<List<ManagedPeer>> = _peers.asStateFlow()
+
+    private val _activeInterfaces = MutableStateFlow<List<LocalInterfaceInfo>>(emptyList())
+    val activeInterfaces: StateFlow<List<LocalInterfaceInfo>> = _activeInterfaces.asStateFlow()
+
+    private val _isScanning = MutableStateFlow(false)
+    val isScanning: StateFlow<Boolean> = _isScanning.asStateFlow()
+
+    private val _activeTransfers = MutableStateFlow<Map<String, ActiveTransferItem>>(emptyMap())
+    val activeTransfers: StateFlow<Map<String, ActiveTransferItem>> = _activeTransfers.asStateFlow()
+
+    private val _streamState = MutableStateFlow(ScreenStreamUiState())
+    val streamState: StateFlow<ScreenStreamUiState> = _streamState.asStateFlow()
+
+    private val _pendingPairingPrompt = MutableStateFlow<PendingPairingRequest?>(null)
+    val pendingPairingPrompt: StateFlow<PendingPairingRequest?> = _pendingPairingPrompt.asStateFlow()
+
+    private val _pendingApprovalPrompt = MutableStateFlow<IncomingTransferApproval?>(null)
+    val pendingApprovalPrompt: StateFlow<IncomingTransferApproval?> = _pendingApprovalPrompt.asStateFlow()
+
+    private val _clipboardBanner = MutableStateFlow<String?>(null)
+    val clipboardBanner: StateFlow<String?> = _clipboardBanner.asStateFlow()
+
+    private val _identitySnapshot = MutableStateFlow(IdentitySnapshot())
+    val identitySnapshot: StateFlow<IdentitySnapshot> = _identitySnapshot.asStateFlow()
 
     val transferHistory: StateFlow<List<TransferHistoryEntity>> = engine.database.transferHistoryDao()
         .observeHistory()
@@ -78,7 +105,27 @@ class MouseLinkViewModel(application: Application) : AndroidViewModel(applicatio
     val pendingShareUris: StateFlow<List<Uri>> = _pendingShareUris.asStateFlow()
 
     init {
-        MouseLinkForegroundService.start(application)
+        engine.ensureStartedAsync()
+        viewModelScope.launch {
+            engine.isReady.first { it }
+            _identitySnapshot.value = IdentitySnapshot(
+                deviceName = engine.identity.deviceName,
+                deviceUuid = engine.identity.deviceUuid,
+                fingerprint = engine.identity.fingerprint
+            )
+            launch { engine.deviceRegistry.peers.collect { _peers.value = it } }
+            launch { engine.discoveryEngine.activeInterfaces.collect { _activeInterfaces.value = it } }
+            launch { engine.discoveryEngine.isScanning.collect { _isScanning.value = it } }
+            launch { engine.fileTransfer.activeTransfers.collect { _activeTransfers.value = it } }
+            launch { engine.screenStreamClient.uiState.collect { _streamState.value = it } }
+            launch { engine.controlChannel.pendingPairingPrompt.collect { _pendingPairingPrompt.value = it } }
+            launch { engine.fileTransfer.pendingApprovalPrompt.collect { _pendingApprovalPrompt.value = it } }
+            launch { engine.clipboardSync.statusBanner.collect { _clipboardBanner.value = it } }
+        }
+    }
+
+    fun startForegroundServiceIfAllowed() {
+        MouseLinkForegroundService.start(getApplication())
     }
 
     fun selectTargetPeer(uuid: String) {
@@ -90,11 +137,16 @@ class MouseLinkViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun clearClipboardBanner() {
-        engine.clipboardSync.clearStatusBanner()
+        if (engine.isReady.value) {
+            engine.clipboardSync.clearStatusBanner()
+        } else {
+            _clipboardBanner.value = null
+        }
     }
 
     fun scanNearby() {
         viewModelScope.launch(Dispatchers.IO) {
+            engine.isReady.first { it }
             engine.discoveryEngine.scanNearbyActive()
         }
     }
@@ -106,13 +158,14 @@ class MouseLinkViewModel(application: Application) : AndroidViewModel(applicatio
     fun connectByIp(rawIp: String) {
         val ip = rawIp.trim()
         if (ip.isEmpty()) return
-        val pin = engine.controlChannel.generatePin()
-        _pairFeedback.value = OutgoingPairFeedback(
-            title = "Pairing with $ip",
-            message = "Verification PIN: [ $pin ]\n\nClick 'Approve & Trust' on the PC prompt.",
-            isInProgress = true
-        )
         viewModelScope.launch(Dispatchers.IO) {
+            engine.isReady.first { it }
+            val pin = engine.controlChannel.generatePin()
+            _pairFeedback.value = OutgoingPairFeedback(
+                title = "Pairing with $ip",
+                message = "Verification PIN: [ $pin ]\n\nClick 'Approve & Trust' on the PC prompt.",
+                isInProgress = true
+            )
             engine.controlChannel.probePeerHello(ip, ProtocolConstants.CONTROL_PORT, timeoutMs = 2000)
             val resp = engine.controlChannel.requestPairing(ip, ProtocolConstants.CONTROL_PORT, pin)
             _pairFeedback.value = if (resp.status == "ACCEPTED") {
@@ -124,13 +177,14 @@ class MouseLinkViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun pairPeer(peer: ManagedPeer) {
-        val pin = engine.controlChannel.generatePin()
-        _pairFeedback.value = OutgoingPairFeedback(
-            title = "Pairing with ${peer.entity.name}",
-            message = "Verification PIN: [ $pin ]\n\nClick 'Approve & Trust' on ${peer.entity.name}.",
-            isInProgress = true
-        )
         viewModelScope.launch(Dispatchers.IO) {
+            engine.isReady.first { it }
+            val pin = engine.controlChannel.generatePin()
+            _pairFeedback.value = OutgoingPairFeedback(
+                title = "Pairing with ${peer.entity.name}",
+                message = "Verification PIN: [ $pin ]\n\nClick 'Approve & Trust' on ${peer.entity.name}.",
+                isInProgress = true
+            )
             val resp = engine.controlChannel.requestPairing(peer.entity.ipAddress, peer.entity.port, pin)
             _pairFeedback.value = if (resp.status == "ACCEPTED") {
                 OutgoingPairFeedback("Connected", "Paired with ${peer.entity.name}!")
@@ -141,15 +195,16 @@ class MouseLinkViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun answerIncomingPairing(uuid: String, approve: Boolean) {
-        engine.controlChannel.answerIncomingPairing(uuid, approve)
+        if (engine.isReady.value) engine.controlChannel.answerIncomingPairing(uuid, approve)
     }
 
     fun answerIncomingFileApproval(batchId: String, decision: String) {
-        engine.fileTransfer.answerIncomingApproval(batchId, decision)
+        if (engine.isReady.value) engine.fileTransfer.answerIncomingApproval(batchId, decision)
     }
 
     fun setAutoAcceptFiles(uuid: String, enabled: Boolean) {
         viewModelScope.launch(Dispatchers.IO) {
+            engine.isReady.first { it }
             engine.deviceRegistry.setAutoAcceptFiles(uuid, enabled)
         }
     }
@@ -157,12 +212,14 @@ class MouseLinkViewModel(application: Application) : AndroidViewModel(applicatio
     fun renamePeer(uuid: String, newName: String) {
         if (newName.isBlank()) return
         viewModelScope.launch(Dispatchers.IO) {
+            engine.isReady.first { it }
             engine.deviceRegistry.renamePeer(uuid, newName)
         }
     }
 
     fun disconnectPeer(uuid: String) {
         viewModelScope.launch(Dispatchers.IO) {
+            engine.isReady.first { it }
             engine.deviceRegistry.setTrusted(uuid, false)
             engine.controlChannel.dropPeerSocket(uuid)
         }
@@ -170,12 +227,14 @@ class MouseLinkViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun removePeer(uuid: String) {
         viewModelScope.launch(Dispatchers.IO) {
+            engine.isReady.first { it }
             engine.controlChannel.dropPeerSocket(uuid)
             engine.deviceRegistry.removePeer(uuid)
         }
     }
 
     fun openCastSession(peer: ManagedPeer, withVideo: Boolean) {
+        if (!engine.isReady.value) return
         val defaultPreset = settings.value.defaultQualityPresetIndex
         val mode = if (withVideo) PointerControlMode.DIRECT_TOUCH else PointerControlMode.TRACKPAD
         _activeCast.value = ActiveCastSession(
@@ -194,13 +253,13 @@ class MouseLinkViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun closeCastSession() {
         val current = _activeCast.value
-        if (current != null) {
+        if (current != null && engine.isReady.value) {
             engine.controlChannel.enqueueInputEvent(
                 current.peer.entity.uuid,
                 InputEventMessage(action = "release_modifiers")
             )
         }
-        engine.screenStreamClient.stopStream()
+        if (engine.isReady.value) engine.screenStreamClient.stopStream()
         _activeCast.value = null
     }
 
@@ -252,15 +311,18 @@ class MouseLinkViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun sendInputEvent(targetUuid: String, event: InputEventMessage) {
-        engine.controlChannel.enqueueInputEvent(targetUuid, event)
+        if (engine.isReady.value) {
+            engine.controlChannel.enqueueInputEvent(targetUuid, event)
+        }
     }
 
     fun sendFiles(uris: List<Uri>, targetUuid: String) {
-        if (uris.isEmpty()) return
+        if (uris.isEmpty() || !engine.isReady.value) return
         engine.fileTransfer.queueFiles(uris, targetUuid)
     }
 
     fun sendFolder(treeUri: Uri, targetUuid: String) {
+        if (!engine.isReady.value) return
         engine.fileTransfer.queueFolderTree(treeUri, targetUuid)
     }
 
@@ -272,9 +334,17 @@ class MouseLinkViewModel(application: Application) : AndroidViewModel(applicatio
         _pendingShareUris.value = emptyList()
     }
 
-    fun pauseTransfer(transferId: String) = engine.fileTransfer.pauseTransfer(transferId)
-    fun resumeTransfer(transferId: String) = engine.fileTransfer.resumeTransfer(transferId)
-    fun cancelTransfer(transferId: String) = engine.fileTransfer.cancelTransfer(transferId)
+    fun pauseTransfer(transferId: String) {
+        if (engine.isReady.value) engine.fileTransfer.pauseTransfer(transferId)
+    }
+
+    fun resumeTransfer(transferId: String) {
+        if (engine.isReady.value) engine.fileTransfer.resumeTransfer(transferId)
+    }
+
+    fun cancelTransfer(transferId: String) {
+        if (engine.isReady.value) engine.fileTransfer.cancelTransfer(transferId)
+    }
 
     fun deleteTransferHistory(ids: List<String>) {
         if (ids.isEmpty()) return
@@ -292,18 +362,20 @@ class MouseLinkViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun syncClipboardNow(force: Boolean = true) {
         viewModelScope.launch(Dispatchers.IO) {
+            engine.isReady.first { it }
             engine.clipboardSync.syncCurrentClipboardToOnlinePeers(forceSend = force)
         }
     }
 
     fun sendTextToClipboard(text: String) {
         viewModelScope.launch(Dispatchers.IO) {
+            engine.isReady.first { it }
             engine.clipboardSync.sendTextToPeers(text)
         }
     }
 
     fun copyHistoryItem(item: ClipboardHistoryEntity) {
-        engine.clipboardSync.copyHistoryItemToLocalClipboard(item)
+        if (engine.isReady.value) engine.clipboardSync.copyHistoryItemToLocalClipboard(item)
     }
 
     fun clearClipboardHistory() {
@@ -314,6 +386,7 @@ class MouseLinkViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun updateSettings(transform: (AppSettings) -> AppSettings) {
         viewModelScope.launch(Dispatchers.IO) {
+            engine.isReady.first { it }
             val prev = settings.value
             engine.settingsRepo.update(transform)
             val next = settings.value

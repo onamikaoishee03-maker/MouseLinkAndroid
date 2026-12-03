@@ -2,7 +2,6 @@ package com.tuhinislam.mouselink.core.crypto
 
 import com.tuhinislam.mouselink.core.protocol.AuthToken
 import com.tuhinislam.mouselink.core.protocol.ProtocolConstants
-import org.bouncycastle.jce.provider.BouncyCastleProvider
 import java.security.PrivateKey
 import java.security.PublicKey
 import java.security.SecureRandom
@@ -90,10 +89,6 @@ class Authenticator(
     companion object {
         private val defaultReplayCache = NonceReplayCache()
 
-        init {
-            DeviceIdentity.ensureProvider()
-        }
-
         fun maxPssSaltLengthBytes(modulusBits: Int, hashDigestLenBytes: Int = 32): Int {
             val emLen = ((modulusBits - 1) + 7) / 8
             return (emLen - hashDigestLenBytes - 2).coerceAtLeast(0)
@@ -102,7 +97,7 @@ class Authenticator(
         fun signPssSha256(data: ByteArray, privateKey: PrivateKey): ByteArray {
             val modBits = (privateKey as? RSAPrivateKey)?.modulus?.bitLength() ?: ProtocolConstants.RSA_KEY_BITS
             val saltLen = maxPssSaltLengthBytes(modBits)
-            val sig = createPssSignatureInstance()
+            val sig = Signature.getInstance("SHA256withRSA/PSS")
             sig.setParameter(PSSParameterSpec("SHA-256", "MGF1", MGF1ParameterSpec.SHA256, saltLen, 1))
             sig.initSign(privateKey)
             sig.update(data)
@@ -112,19 +107,11 @@ class Authenticator(
         fun verifyPssSha256(data: ByteArray, signatureBytes: ByteArray, publicKey: PublicKey): Boolean {
             val modBits = (publicKey as? RSAPublicKey)?.modulus?.bitLength() ?: ProtocolConstants.RSA_KEY_BITS
             val saltLen = maxPssSaltLengthBytes(modBits)
-            val sig = createPssSignatureInstance()
+            val sig = Signature.getInstance("SHA256withRSA/PSS")
             sig.setParameter(PSSParameterSpec("SHA-256", "MGF1", MGF1ParameterSpec.SHA256, saltLen, 1))
             sig.initVerify(publicKey)
             sig.update(data)
             return sig.verify(signatureBytes)
-        }
-
-        private fun createPssSignatureInstance(): Signature {
-            return try {
-                Signature.getInstance("SHA256withRSA/PSS")
-            } catch (_: Exception) {
-                Signature.getInstance("SHA256withRSA/PSS", BouncyCastleProvider.PROVIDER_NAME)
-            }
         }
 
         fun verifyAuthToken(

@@ -24,17 +24,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Cancel
-import androidx.compose.material.icons.rounded.CreateNewFolder
-import androidx.compose.material.icons.rounded.DeleteSweep
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -67,6 +56,7 @@ import com.tuhinislam.mouselink.core.data.TransferHistoryEntity
 import com.tuhinislam.mouselink.core.network.ActiveTransferItem
 import com.tuhinislam.mouselink.core.network.TransferStatus
 import com.tuhinislam.mouselink.ui.theme.LocalMouseLinkPalette
+import com.tuhinislam.mouselink.ui.theme.MouseLinkIcons
 import java.util.Locale
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -173,7 +163,7 @@ fun FilesScreen(
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Icon(MouseLinkIcons.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text("Send Files", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                             }
@@ -183,7 +173,7 @@ fun FilesScreen(
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Icon(Icons.Rounded.CreateNewFolder, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Icon(MouseLinkIcons.CreateNewFolder, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text("Send Folder", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                             }
@@ -255,7 +245,7 @@ fun FilesScreen(
                         },
                         border = BorderStroke(1.dp, pal.border)
                     ) {
-                        Icon(Icons.Rounded.DeleteSweep, null, tint = pal.danger, modifier = Modifier.size(16.dp))
+                        Icon(MouseLinkIcons.DeleteSweep, null, tint = pal.danger, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
                         Text("Delete All", color = pal.danger, fontSize = 12.sp)
                     }
@@ -278,7 +268,7 @@ fun FilesScreen(
                     Column(modifier = Modifier.padding(14.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                imageVector = if (tx.direction == "outgoing") Icons.Rounded.Upload else Icons.Rounded.Download,
+                                imageVector = if (tx.direction == "outgoing") MouseLinkIcons.Upload else MouseLinkIcons.Download,
                                 contentDescription = null,
                                 tint = pal.accent,
                                 modifier = Modifier.size(18.dp)
@@ -298,12 +288,12 @@ fun FilesScreen(
                                     else onPauseTransfer(tx.transferId)
                                 }) {
                                     Icon(
-                                        imageVector = if (tx.status == TransferStatus.PAUSED) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                                        imageVector = if (tx.status == TransferStatus.PAUSED) MouseLinkIcons.PlayArrow else MouseLinkIcons.Pause,
                                         contentDescription = "Pause or Resume"
                                     )
                                 }
                                 IconButton(onClick = { onCancelTransfer(tx.transferId) }) {
-                                    Icon(Icons.Rounded.Cancel, contentDescription = "Cancel", tint = pal.danger)
+                                    Icon(MouseLinkIcons.Cancel, contentDescription = "Cancel", tint = pal.danger)
                                 }
                             }
                         }
@@ -373,7 +363,7 @@ fun FilesScreen(
                             )
                         } else {
                             Icon(
-                                imageVector = if (item.direction == "outgoing") Icons.Rounded.Upload else Icons.Rounded.Download,
+                                imageVector = if (item.direction == "outgoing") MouseLinkIcons.Upload else MouseLinkIcons.Download,
                                 contentDescription = null,
                                 tint = if (item.status == TransferStatus.COMPLETED) pal.success else pal.accent,
                                 modifier = Modifier.size(20.dp)
@@ -412,7 +402,7 @@ fun FilesScreen(
                                     Toast.makeText(context, "Saved in Downloads/MouseLink", Toast.LENGTH_SHORT).show()
                                 }
                             }) {
-                                Icon(Icons.Rounded.OpenInNew, contentDescription = "Open", tint = pal.accent)
+                                Icon(MouseLinkIcons.OpenInNew, contentDescription = "Open", tint = pal.accent)
                             }
                             IconButton(onClick = {
                                 runCatching {
@@ -425,7 +415,7 @@ fun FilesScreen(
                                     context.startActivity(Intent.createChooser(intent, "Share File"))
                                 }
                             }) {
-                                Icon(Icons.Rounded.Share, contentDescription = "Share", tint = pal.textSecondary)
+                                Icon(MouseLinkIcons.Share, contentDescription = "Share", tint = pal.textSecondary)
                             }
                         }
                     }

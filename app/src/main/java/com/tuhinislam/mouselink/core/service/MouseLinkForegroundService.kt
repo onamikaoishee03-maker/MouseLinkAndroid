@@ -21,6 +21,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 class MouseLinkForegroundService : Service() {
@@ -33,25 +34,21 @@ class MouseLinkForegroundService : Service() {
     override fun onCreate() {
         super.onCreate()
         createChannels()
-        startInForeground("Starting encrypted local discovery...")
-        engine.ensureStarted()
+        runCatching { startInForeground("Starting encrypted local discovery...") }
+        engine.ensureStartedAsync()
         observeEngineStatus()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_RESET_CONNECTIONS -> {
-                engine.resetConnections()
-            }
+            ACTION_RESET_CONNECTIONS -> engine.resetConnections()
             ACTION_STOP_SERVICE -> {
                 engine.stopAll()
-                stopForeground(STOP_FOREGROUND_REMOVE)
+                runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
                 stopSelf()
                 return START_NOT_STICKY
             }
-            else -> {
-                engine.ensureStarted()
-            }
+            else -> engine.ensureStartedAsync()
         }
         return START_STICKY
     }
@@ -67,6 +64,7 @@ class MouseLinkForegroundService : Service() {
     private fun observeEngineStatus() {
         observerJob?.cancel()
         observerJob = scope.launch {
+            engine.isReady.first { it }
             combine(
                 engine.deviceRegistry.peers,
                 engine.fileTransfer.activeTransfers,
@@ -85,8 +83,10 @@ class MouseLinkForegroundService : Service() {
                     if (activeTx > 0) append(" • $activeTx transfer(s) active")
                 }
             }.collect { summary ->
-                val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                nm.notify(NOTIFICATION_ID, buildNotification(summary))
+                runCatching {
+                    val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                    nm.notify(NOTIFICATION_ID, buildNotification(summary))
+                }
             }
         }
     }
@@ -145,19 +145,21 @@ class MouseLinkForegroundService : Service() {
     }
 
     private fun createChannels() {
-        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val svcChannel = NotificationChannel(
-            CHANNEL_SERVICE_ID,
-            getString(R.string.service_channel_name),
-            NotificationManager.IMPORTANCE_LOW
-        )
-        val alertChannel = NotificationChannel(
-            CHANNEL_ALERTS_ID,
-            getString(R.string.transfer_channel_name),
-            NotificationManager.IMPORTANCE_HIGH
-        )
-        nm.createNotificationChannel(svcChannel)
-        nm.createNotificationChannel(alertChannel)
+        runCatching {
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val svcChannel = NotificationChannel(
+                CHANNEL_SERVICE_ID,
+                getString(R.string.service_channel_name),
+                NotificationManager.IMPORTANCE_LOW
+            )
+            val alertChannel = NotificationChannel(
+                CHANNEL_ALERTS_ID,
+                getString(R.string.transfer_channel_name),
+                NotificationManager.IMPORTANCE_HIGH
+            )
+            nm.createNotificationChannel(svcChannel)
+            nm.createNotificationChannel(alertChannel)
+        }
     }
 
     companion object {
@@ -169,10 +171,12 @@ class MouseLinkForegroundService : Service() {
         const val ACTION_STOP_SERVICE = "com.tuhinislam.mouselink.action.STOP"
 
         fun start(context: Context) {
-            val intent = Intent(context, MouseLinkForegroundService::class.java).apply {
-                action = ACTION_START
+            runCatching {
+                val intent = Intent(context, MouseLinkForegroundService::class.java).apply {
+                    action = ACTION_START
+                }
+                ContextCompat.startForegroundService(context, intent)
             }
-            ContextCompat.startForegroundService(context, intent)
         }
     }
 }

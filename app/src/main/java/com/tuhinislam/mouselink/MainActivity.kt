@@ -23,12 +23,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ContentPaste
-import androidx.compose.material.icons.rounded.Dashboard
-import androidx.compose.material.icons.rounded.Devices
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -67,6 +61,7 @@ import com.tuhinislam.mouselink.ui.screens.SettingsScreen
 import com.tuhinislam.mouselink.ui.screens.formatBytes
 import com.tuhinislam.mouselink.ui.state.MouseLinkViewModel
 import com.tuhinislam.mouselink.ui.theme.LocalMouseLinkPalette
+import com.tuhinislam.mouselink.ui.theme.MouseLinkIcons
 import com.tuhinislam.mouselink.ui.theme.MouseLinkTheme
 
 class MainActivity : ComponentActivity() {
@@ -74,8 +69,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        handleIncomingIntent(intent)
+        runCatching { enableEdgeToEdge() }
+        runCatching { handleIncomingIntent(intent) }
 
         setContent {
             val settings by viewModel.settings.collectAsState()
@@ -85,10 +80,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        viewModel.startForegroundServiceIfAllowed()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        handleIncomingIntent(intent)
+        runCatching { handleIncomingIntent(intent) }
     }
 
     private fun handleIncomingIntent(intent: Intent?) {
@@ -162,6 +162,7 @@ private fun MouseLinkRoot(viewModel: MouseLinkViewModel) {
     val pairFeedback by viewModel.pairFeedback.collectAsState()
     val clipboardBanner by viewModel.clipboardBanner.collectAsState()
     val pendingShareUris by viewModel.pendingShareUris.collectAsState()
+    val identitySnapshot by viewModel.identitySnapshot.collectAsState()
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -182,7 +183,6 @@ private fun MouseLinkRoot(viewModel: MouseLinkViewModel) {
         }
     }
 
-    // Android 10+ allows clipboard reads while app has window focus
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         viewModel.syncClipboardNow(force = false)
     }
@@ -225,31 +225,31 @@ private fun MouseLinkRoot(viewModel: MouseLinkViewModel) {
                     NavigationBarItem(
                         selected = selectedTab == 0,
                         onClick = { selectedTab = 0 },
-                        icon = { Icon(Icons.Rounded.Dashboard, contentDescription = "Dashboard") },
+                        icon = { Icon(MouseLinkIcons.Dashboard, contentDescription = "Dashboard") },
                         label = { Text("Home", fontSize = 11.sp) }
                     )
                     NavigationBarItem(
                         selected = selectedTab == 1,
                         onClick = { selectedTab = 1 },
-                        icon = { Icon(Icons.Rounded.Devices, contentDescription = "Devices") },
+                        icon = { Icon(MouseLinkIcons.Devices, contentDescription = "Devices") },
                         label = { Text("Devices", fontSize = 11.sp) }
                     )
                     NavigationBarItem(
                         selected = selectedTab == 2,
                         onClick = { selectedTab = 2 },
-                        icon = { Icon(Icons.Rounded.Folder, contentDescription = "Files") },
+                        icon = { Icon(MouseLinkIcons.Folder, contentDescription = "Files") },
                         label = { Text("Files", fontSize = 11.sp) }
                     )
                     NavigationBarItem(
                         selected = selectedTab == 3,
                         onClick = { selectedTab = 3 },
-                        icon = { Icon(Icons.Rounded.ContentPaste, contentDescription = "Clipboard") },
+                        icon = { Icon(MouseLinkIcons.ContentPaste, contentDescription = "Clipboard") },
                         label = { Text("Clipboard", fontSize = 11.sp) }
                     )
                     NavigationBarItem(
                         selected = selectedTab == 4,
                         onClick = { selectedTab = 4 },
-                        icon = { Icon(Icons.Rounded.Settings, contentDescription = "Settings") },
+                        icon = { Icon(MouseLinkIcons.Settings, contentDescription = "Settings") },
                         label = { Text("Settings", fontSize = 11.sp) }
                     )
                 }
@@ -262,9 +262,9 @@ private fun MouseLinkRoot(viewModel: MouseLinkViewModel) {
             ) {
                 when (selectedTab) {
                     0 -> DashboardScreen(
-                        deviceName = settings.deviceName.ifBlank { viewModel.engine.identity.deviceName },
-                        deviceUuid = viewModel.engine.identity.deviceUuid,
-                        fingerprint = viewModel.engine.identity.fingerprint,
+                        deviceName = settings.deviceName.ifBlank { identitySnapshot.deviceName },
+                        deviceUuid = identitySnapshot.deviceUuid,
+                        fingerprint = identitySnapshot.fingerprint,
                         peers = peers,
                         activeInterfaces = activeInterfaces,
                         activeTransfers = activeTransfers,
@@ -319,9 +319,9 @@ private fun MouseLinkRoot(viewModel: MouseLinkViewModel) {
                     )
                     4 -> SettingsScreen(
                         settings = settings,
-                        deviceUuid = viewModel.engine.identity.deviceUuid,
-                        defaultDeviceName = viewModel.engine.identity.deviceName,
-                        fingerprint = viewModel.engine.identity.fingerprint,
+                        deviceUuid = identitySnapshot.deviceUuid,
+                        defaultDeviceName = identitySnapshot.deviceName,
+                        fingerprint = identitySnapshot.fingerprint,
                         activeInterfaces = activeInterfaces,
                         onUpdateSettings = viewModel::updateSettings
                     )
@@ -330,7 +330,6 @@ private fun MouseLinkRoot(viewModel: MouseLinkViewModel) {
         }
     }
 
-    // Incoming Pairing PIN Dialog
     val pairReq = pendingPairing
     if (pairReq != null) {
         AlertDialog(
@@ -364,7 +363,6 @@ private fun MouseLinkRoot(viewModel: MouseLinkViewModel) {
         )
     }
 
-    // Outgoing Pairing Feedback Dialog
     val feedback = pairFeedback
     if (feedback != null) {
         AlertDialog(
@@ -379,7 +377,6 @@ private fun MouseLinkRoot(viewModel: MouseLinkViewModel) {
         )
     }
 
-    // Incoming File Approval Dialog (Accept Once / Always Accept / Decline)
     val fileReq = pendingFileApproval
     if (fileReq != null) {
         AlertDialog(
@@ -428,7 +425,6 @@ private fun MouseLinkRoot(viewModel: MouseLinkViewModel) {
         )
     }
 
-    // Android Share Sheet target PC chooser
     if (pendingShareUris.isNotEmpty()) {
         val onlineTrusted = peers.filter { it.entity.isTrusted && !it.entity.isBlocked }
         AlertDialog(

@@ -18,7 +18,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 
 class MouseLinkEngine(context: Context) {
     private val appContext = context.applicationContext
@@ -26,94 +25,117 @@ class MouseLinkEngine(context: Context) {
 
     val database: MouseLinkDatabase = MouseLinkDatabase.getInstance(appContext)
     val settingsRepo: SettingsRepository = SettingsRepository(database.settingDao())
-    val identity: DeviceIdentity = DeviceIdentity.loadOrCreate(appContext)
-    val authenticator: Authenticator = Authenticator(identity.privateKey, identity.publicKeyPem, identity.deviceUuid)
-    val deviceRegistry: DeviceRegistry = DeviceRegistry(database.deviceDao(), settingsRepo, identity.deviceUuid)
-
-    val clipboardSync: ClipboardSyncEngine = ClipboardSyncEngine(
-        context = appContext,
-        identity = identity,
-        deviceRegistry = deviceRegistry,
-        settingsRepo = settingsRepo,
-        clipboardHistoryDao = database.clipboardHistoryDao()
-    )
-
-    val controlChannel: ControlChannelManager = ControlChannelManager(
-        identity = identity,
-        authenticator = authenticator,
-        deviceRegistry = deviceRegistry,
-        settingsRepo = settingsRepo,
-        onRemoteTextClipboard = { srcUuid, srcName, text ->
-            clipboardSync.handleRemoteText(srcUuid, srcName, text)
-        },
-        onRemoteBinaryClipboard = { srcUuid, srcName, sha, w, h, bytes ->
-            clipboardSync.handleRemoteBinaryImage(srcUuid, srcName, sha, w, h, bytes)
-        }
-    ).also {
-        clipboardSync.controlChannel = it
+    val identity: DeviceIdentity by lazy { DeviceIdentity.loadOrCreate(appContext) }
+    val authenticator: Authenticator by lazy {
+        Authenticator(identity.privateKey, identity.publicKeyPem, identity.deviceUuid)
+    }
+    val deviceRegistry: DeviceRegistry by lazy {
+        DeviceRegistry(database.deviceDao(), settingsRepo, identity.deviceUuid)
     }
 
-    val screenStreamClient: ScreenStreamClient = ScreenStreamClient(controlChannel)
+    val clipboardSync: ClipboardSyncEngine by lazy {
+        ClipboardSyncEngine(
+            context = appContext,
+            identity = identity,
+            deviceRegistry = deviceRegistry,
+            settingsRepo = settingsRepo,
+            clipboardHistoryDao = database.clipboardHistoryDao()
+        )
+    }
 
-    val fileTransfer: FileTransferEngine = FileTransferEngine(
-        context = appContext,
-        identity = identity,
-        authenticator = authenticator,
-        deviceRegistry = deviceRegistry,
-        settingsRepo = settingsRepo,
-        transferHistoryDao = database.transferHistoryDao(),
-        resumeMetadataDao = database.resumeMetadataDao()
-    )
+    val controlChannel: ControlChannelManager by lazy {
+        ControlChannelManager(
+            identity = identity,
+            authenticator = authenticator,
+            deviceRegistry = deviceRegistry,
+            settingsRepo = settingsRepo,
+            onRemoteTextClipboard = { srcUuid, srcName, text ->
+                clipboardSync.handleRemoteText(srcUuid, srcName, text)
+            },
+            onRemoteBinaryClipboard = { srcUuid, srcName, sha, w, h, bytes ->
+                clipboardSync.handleRemoteBinaryImage(srcUuid, srcName, sha, w, h, bytes)
+            }
+        ).also {
+            clipboardSync.controlChannel = it
+        }
+    }
 
-    val discoveryEngine: DiscoveryEngine = DiscoveryEngine(
-        context = appContext,
-        identity = identity,
-        deviceRegistry = deviceRegistry,
-        settingsRepo = settingsRepo,
-        probeHelloCallback = { ip, port -> controlChannel.probePeerHello(ip, port) }
-    )
+    val screenStreamClient: ScreenStreamClient by lazy { ScreenStreamClient(controlChannel) }
+
+    val fileTransfer: FileTransferEngine by lazy {
+        FileTransferEngine(
+            context = appContext,
+            identity = identity,
+            authenticator = authenticator,
+            deviceRegistry = deviceRegistry,
+            settingsRepo = settingsRepo,
+            transferHistoryDao = database.transferHistoryDao(),
+            resumeMetadataDao = database.resumeMetadataDao()
+        )
+    }
+
+    val discoveryEngine: DiscoveryEngine by lazy {
+        DiscoveryEngine(
+            context = appContext,
+            identity = identity,
+            deviceRegistry = deviceRegistry,
+            settingsRepo = settingsRepo,
+            probeHelloCallback = { ip, port -> controlChannel.probePeerHello(ip, port) }
+        )
+    }
 
     private val _isRunning = MutableStateFlow(false)
     val isRunning: StateFlow<Boolean> = _isRunning.asStateFlow()
 
-    @Volatile
-    private var initialized = false
+    private val _isReady = MutableStateFlow(false)
+    val isReady: StateFlow<Boolean> = _isReady.asStateFlow()
 
-    fun ensureStarted() {
-        if (!initialized) {
-            synchronized(this) {
-                if (!initialized) {
-                    runBlocking(Dispatchers.IO) {
-                        settingsRepo.load()
-                        deviceRegistry.initialize()
-                    }
-                    initialized = true
-                }
-            }
+    @Volatile
+    private var startRequested = false
+
+    fun ensureStartedAsync() {
+        if (startRequested) return
+        synchronized(this) {
+            if (startRequested) return
+            startRequested = true
         }
-        if (_isRunning.value) return
-        _isRunning.value = true
-        fileTransfer.start()
-        controlChannel.start()
-        discoveryEngine.start()
         scope.launch {
-            discoveryEngine.scanNearbyActive()
+            runCatching {
+                settingsRepo.load()
+                // Force identity + lazy components initialization on IO thread off UI thread
+                identity
+                deviceRegistry.initialize()
+                clipboardSync
+                _isReady.value = true
+                _isRunning.value = true
+                runCatching { fileTransfer.start() }
+                runCatching { controlChannel.start() }
+                runCatching { discoveryEngine.start() }
+                runCatching { discoveryEngine.scanNearbyActive() }
+            }
         }
     }
 
     fun stopAll() {
+        startRequested = false
         _isRunning.value = false
-        screenStreamClient.stopStream()
-        discoveryEngine.stop()
-        controlChannel.stop()
-        fileTransfer.stop()
+        if (_isReady.value) {
+            runCatching { screenStreamClient.stopStream() }
+            runCatching { discoveryEngine.stop() }
+            runCatching { controlChannel.stop() }
+            runCatching { fileTransfer.stop() }
+        }
     }
 
     fun resetConnections() {
         scope.launch {
-            screenStreamClient.stopStream()
-            controlChannel.resetConnections(discoveryEngine)
-            discoveryEngine.refreshInterfacesSnapshot()
+            if (!_isReady.value) {
+                ensureStartedAsync()
+                return@launch
+            }
+            runCatching { screenStreamClient.stopStream() }
+            runCatching { controlChannel.resetConnections(discoveryEngine) }
+            runCatching { discoveryEngine.refreshInterfacesSnapshot() }
         }
     }
 }

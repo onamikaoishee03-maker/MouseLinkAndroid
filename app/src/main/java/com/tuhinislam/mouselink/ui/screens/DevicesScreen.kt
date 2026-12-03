@@ -18,15 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Cast
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.LinkOff
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -54,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tuhinislam.mouselink.core.data.ManagedPeer
 import com.tuhinislam.mouselink.ui.theme.LocalMouseLinkPalette
+import com.tuhinislam.mouselink.ui.theme.MouseLinkIcons
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -112,7 +104,7 @@ fun DevicesScreen(
                         Spacer(Modifier.width(6.dp))
                         Text("Scanning…", fontSize = 13.sp)
                     } else {
-                        Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(MouseLinkIcons.Search, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Search Nearby", fontSize = 13.sp)
                     }
@@ -246,7 +238,7 @@ fun DevicesScreen(
                                     colors = ButtonDefaults.buttonColors(containerColor = pal.accent),
                                     shape = RoundedCornerShape(12.dp)
                                 ) {
-                                    Icon(Icons.Rounded.Link, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Icon(MouseLinkIcons.Link, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(6.dp))
                                     Text("Connect & Pair", fontSize = 12.sp)
                                 }
@@ -257,7 +249,7 @@ fun DevicesScreen(
                                         colors = ButtonDefaults.buttonColors(containerColor = pal.accent),
                                         shape = RoundedCornerShape(12.dp)
                                     ) {
-                                        Icon(Icons.Rounded.Cast, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Icon(MouseLinkIcons.Cast, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(4.dp))
                                         Text("Cast", fontSize = 12.sp)
                                     }
@@ -265,7 +257,7 @@ fun DevicesScreen(
                                         onClick = { onOpenTrackpad(peer) },
                                         shape = RoundedCornerShape(12.dp)
                                     ) {
-                                        Icon(Icons.Rounded.TouchApp, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Icon(MouseLinkIcons.TouchApp, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(4.dp))
                                         Text("Trackpad", fontSize = 12.sp)
                                     }
@@ -274,7 +266,7 @@ fun DevicesScreen(
                                     onClick = { onSendFilesTo(peer) },
                                     shape = RoundedCornerShape(12.dp)
                                 ) {
-                                    Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Icon(MouseLinkIcons.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(4.dp))
                                     Text("Send Files", fontSize = 12.sp)
                                 }
@@ -283,7 +275,7 @@ fun DevicesScreen(
                                     border = BorderStroke(1.dp, pal.border),
                                     shape = RoundedCornerShape(12.dp)
                                 ) {
-                                    Icon(Icons.Rounded.LinkOff, contentDescription = null, tint = pal.danger, modifier = Modifier.size(16.dp))
+                                    Icon(MouseLinkIcons.LinkOff, contentDescription = null, tint = pal.danger, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(4.dp))
                                     Text("Unpair", color = pal.danger, fontSize = 12.sp)
                                 }
@@ -293,10 +285,10 @@ fun DevicesScreen(
                                 renamingPeer = peer
                                 renameText = peer.entity.name
                             }) {
-                                Icon(Icons.Rounded.Edit, contentDescription = "Rename", tint = pal.textSecondary)
+                                Icon(MouseLinkIcons.Edit, contentDescription = "Rename", tint = pal.textSecondary)
                             }
                             IconButton(onClick = { onRemovePeer(peer.entity.uuid) }) {
-                                Icon(Icons.Rounded.DeleteOutline, contentDescription = "Remove", tint = pal.danger)
+                                Icon(MouseLinkIcons.DeleteOutline, contentDescription = "Remove", tint = pal.danger)
                             }
                         }
 

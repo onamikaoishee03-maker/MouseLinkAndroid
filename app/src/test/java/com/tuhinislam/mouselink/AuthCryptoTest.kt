@@ -20,6 +20,18 @@ class AuthCryptoTest {
         val fpPattern = Regex("^([0-9A-F]{2}:){31}[0-9A-F]{2}$")
         assertTrue("Fingerprint format mismatch: ${identity.fingerprint}", fpPattern.matches(identity.fingerprint))
         assertEquals(222, Authenticator.maxPssSaltLengthBytes(2048))
+
+        // Verify self-signed X.509 certificate created by PureX509CertificateBuilder
+        identity.certificate.checkValidity()
+        identity.certificate.verify(identity.publicKey)
+        assertEquals(-1, identity.certificate.basicConstraints)
+        assertTrue(identity.certificate.subjectX500Principal.name.contains("FLOWLINK-11111111-1111-4111-8111-111111111111"))
+
+        // Verify TLS server & client SSLContext build cleanly
+        val serverCtx = identity.createServerSslContext()
+        val clientCtx = identity.createClientSslContext()
+        assertTrue(serverCtx.protocol.startsWith("TLS"))
+        assertTrue(clientCtx.protocol.startsWith("TLS"))
     }
 
     @Test

@@ -31,23 +31,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AspectRatio
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Dialpad
-import androidx.compose.material.icons.rounded.DragIndicator
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.Keyboard
-import androidx.compose.material.icons.rounded.LockOpen
-import androidx.compose.material.icons.rounded.Mouse
-import androidx.compose.material.icons.rounded.PanTool
-import androidx.compose.material.icons.rounded.ScreenRotation
-import androidx.compose.material.icons.rounded.SettingsEthernet
-import androidx.compose.material.icons.rounded.TouchApp
-import androidx.compose.material.icons.rounded.Videocam
-import androidx.compose.material.icons.rounded.VideocamOff
-import androidx.compose.material.icons.rounded.ZoomOutMap
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
@@ -105,6 +88,7 @@ import com.tuhinislam.mouselink.core.network.StreamQualityPresets
 import com.tuhinislam.mouselink.core.protocol.InputEventMessage
 import com.tuhinislam.mouselink.ui.state.ActiveCastSession
 import com.tuhinislam.mouselink.ui.theme.LocalMouseLinkPalette
+import com.tuhinislam.mouselink.ui.theme.MouseLinkIcons
 import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.abs
@@ -372,7 +356,7 @@ fun CastAndTrackpadScreen(
                             fontWeight = FontWeight.SemiBold
                         )
                         Spacer(Modifier.width(4.dp))
-                        Icon(Icons.Rounded.ExpandMore, contentDescription = "Expand toolbar", tint = Color.White, modifier = Modifier.size(16.dp))
+                        Icon(MouseLinkIcons.ExpandMore, contentDescription = "Expand toolbar", tint = Color.White, modifier = Modifier.size(16.dp))
                     }
                 }
             } else {
@@ -420,7 +404,7 @@ fun CastAndTrackpadScreen(
 
                         // Rotate / Lock Orientation button
                         PillActionButton(
-                            icon = Icons.Rounded.ScreenRotation,
+                            icon = MouseLinkIcons.ScreenRotation,
                             label = session.orientationMode.label,
                             highlighted = session.orientationMode != CastOrientationMode.AUTO,
                             onClick = onCycleOrientation
@@ -428,7 +412,7 @@ fun CastAndTrackpadScreen(
 
                         // Direct Touch <-> Trackpad switcher
                         PillActionButton(
-                            icon = if (session.pointerMode == PointerControlMode.DIRECT_TOUCH) Icons.Rounded.TouchApp else Icons.Rounded.Mouse,
+                            icon = if (session.pointerMode == PointerControlMode.DIRECT_TOUCH) MouseLinkIcons.TouchApp else MouseLinkIcons.Mouse,
                             label = if (session.pointerMode == PointerControlMode.DIRECT_TOUCH) "Touch" else "Trackpad",
                             highlighted = true,
                             onClick = onTogglePointerMode
@@ -437,13 +421,13 @@ fun CastAndTrackpadScreen(
                         // Touch Drag Toggle when in Direct Touch Mode
                         if (session.videoEnabled && session.pointerMode == PointerControlMode.DIRECT_TOUCH) {
                             PillActionButton(
-                                icon = Icons.Rounded.PanTool,
+                                icon = MouseLinkIcons.PanTool,
                                 label = if (touchDragToggle) "Drag ON" else "Tap",
                                 highlighted = touchDragToggle,
                                 onClick = { touchDragToggle = !touchDragToggle }
                             )
                             PillActionButton(
-                                icon = Icons.Rounded.AspectRatio,
+                                icon = MouseLinkIcons.AspectRatio,
                                 label = if (session.scaleMode == CastScaleMode.FIT_SCREEN) "Fit" else "Fill",
                                 highlighted = session.scaleMode == CastScaleMode.FILL_ZOOM,
                                 onClick = {
@@ -455,7 +439,7 @@ fun CastAndTrackpadScreen(
                             )
                             if (zoomScale > 1.05f) {
                                 PillActionButton(
-                                    icon = Icons.Rounded.ZoomOutMap,
+                                    icon = MouseLinkIcons.ZoomOutMap,
                                     label = "${String.format(Locale.US, "%.1f", zoomScale)}x",
                                     highlighted = true,
                                     onClick = {
@@ -474,7 +458,7 @@ fun CastAndTrackpadScreen(
                                     StreamQualityPresets.ALL.first()
                                 }
                                 PillActionButton(
-                                    icon = Icons.Rounded.SettingsEthernet,
+                                    icon = MouseLinkIcons.SettingsEthernet,
                                     label = "${curPreset.fps}p",
                                     highlighted = false,
                                     onClick = { qualityMenuOpen = true }
@@ -504,7 +488,7 @@ fun CastAndTrackpadScreen(
 
                         // Video Stream ON/OFF (switch to battery-saving standalone trackpad)
                         PillActionButton(
-                            icon = if (session.videoEnabled) Icons.Rounded.Videocam else Icons.Rounded.VideocamOff,
+                            icon = if (session.videoEnabled) MouseLinkIcons.Videocam else MouseLinkIcons.VideocamOff,
                             label = if (session.videoEnabled) "Cast" else "No Video",
                             highlighted = session.videoEnabled,
                             onClick = onToggleVideo
@@ -512,7 +496,7 @@ fun CastAndTrackpadScreen(
 
                         // Wake / Lock-screen PIN button
                         PillActionButton(
-                            icon = Icons.Rounded.LockOpen,
+                            icon = MouseLinkIcons.LockOpen,
                             label = "Wake/PIN",
                             highlighted = false,
                             onClick = {
@@ -524,7 +508,7 @@ fun CastAndTrackpadScreen(
 
                         // Keyboard Drawer toggle
                         PillActionButton(
-                            icon = Icons.Rounded.Keyboard,
+                            icon = MouseLinkIcons.Keyboard,
                             label = "Keys",
                             highlighted = showKeyboardDrawer,
                             onClick = { showKeyboardDrawer = !showKeyboardDrawer }
@@ -535,7 +519,7 @@ fun CastAndTrackpadScreen(
                             onClick = { toolbarExpanded = false },
                             modifier = Modifier.size(30.dp)
                         ) {
-                            Icon(Icons.Rounded.ExpandLess, contentDescription = "Collapse", tint = Color.White, modifier = Modifier.size(18.dp))
+                            Icon(MouseLinkIcons.ExpandLess, contentDescription = "Collapse", tint = Color.White, modifier = Modifier.size(18.dp))
                         }
 
                         // Close Cast
@@ -550,7 +534,7 @@ fun CastAndTrackpadScreen(
                                 }
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Rounded.Close, contentDescription = "Close Cast", tint = Color.White, modifier = Modifier.size(16.dp))
+                                Icon(MouseLinkIcons.Close, contentDescription = "Close Cast", tint = Color.White, modifier = Modifier.size(16.dp))
                             }
                         }
                     }
@@ -1066,7 +1050,7 @@ private fun PrecisionTrackpadPane(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text("▲", color = Color(0xFF8E8E93), fontSize = 10.sp)
-                        Icon(Icons.Rounded.DragIndicator, contentDescription = "Scroll strip", tint = Color(0xFF8E8E93), modifier = Modifier.size(16.dp))
+                        Icon(MouseLinkIcons.DragIndicator, contentDescription = "Scroll strip", tint = Color(0xFF8E8E93), modifier = Modifier.size(16.dp))
                         Text("▼", color = Color(0xFF8E8E93), fontSize = 10.sp)
                     }
                 }
@@ -1169,13 +1153,13 @@ private fun KeyboardAndPinDrawer(
                     selected = !showPinPadTab,
                     onClick = { onSwitchTab(false) },
                     label = { Text("Keyboard", fontSize = 11.sp) },
-                    leadingIcon = { Icon(Icons.Rounded.Keyboard, null, Modifier.size(15.dp)) }
+                    leadingIcon = { Icon(MouseLinkIcons.Keyboard, null, Modifier.size(15.dp)) }
                 )
                 FilterChip(
                     selected = showPinPadTab,
                     onClick = { onSwitchTab(true) },
                     label = { Text("PIN Pad", fontSize = 11.sp) },
-                    leadingIcon = { Icon(Icons.Rounded.Dialpad, null, Modifier.size(15.dp)) }
+                    leadingIcon = { Icon(MouseLinkIcons.Dialpad, null, Modifier.size(15.dp)) }
                 )
                 ModifierChip("Ctrl", ctrlHeld) { onToggleModifier(WindowsVirtualKeys.VK_LCONTROL) }
                 ModifierChip("Alt", altHeld) { onToggleModifier(WindowsVirtualKeys.VK_LMENU) }

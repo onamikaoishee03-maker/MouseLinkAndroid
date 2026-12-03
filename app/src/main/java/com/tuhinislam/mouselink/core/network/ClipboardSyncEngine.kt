@@ -78,7 +78,6 @@ class ClipboardSyncEngine(
     private val clipboardHistoryDao: ClipboardHistoryDao
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val systemClipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     private val cacheDir = File(context.filesDir, "clipboard_cache").apply { mkdirs() }
 
     @Volatile
@@ -91,6 +90,10 @@ class ClipboardSyncEngine(
     val statusBanner: StateFlow<String?> = _statusBanner.asStateFlow()
 
     lateinit var controlChannel: ControlChannelManager
+
+    // Acquire ClipboardManager strictly on Main thread to avoid Handler Looper crashes on older ROMs
+    private fun getSystemClipboard(): ClipboardManager? =
+        runCatching { context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager }.getOrNull()
 
     fun clearStatusBanner() {
         _statusBanner.value = null
@@ -199,7 +202,7 @@ class ClipboardSyncEngine(
 
         withContext(Dispatchers.Main) {
             runCatching {
-                systemClipboard.setPrimaryClip(ClipData.newPlainText("Mouse Link", text))
+                getSystemClipboard()?.setPrimaryClip(ClipData.newPlainText("Mouse Link", text))
             }
         }
 
@@ -241,7 +244,7 @@ class ClipboardSyncEngine(
         withContext(Dispatchers.Main) {
             runCatching {
                 val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", cachedFile)
-                systemClipboard.setPrimaryClip(ClipData.newUri(context.contentResolver, "Mouse Link Image", uri))
+                getSystemClipboard()?.setPrimaryClip(ClipData.newUri(context.contentResolver, "Mouse Link Image", uri))
             }
         }
 
@@ -261,13 +264,13 @@ class ClipboardSyncEngine(
     fun copyHistoryItemToLocalClipboard(item: ClipboardHistoryEntity) {
         scope.launch(Dispatchers.Main) {
             if (item.contentType == "text" && !item.textContent.isNullOrBlank()) {
-                systemClipboard.setPrimaryClip(ClipData.newPlainText("Mouse Link", item.textContent))
+                getSystemClipboard()?.setPrimaryClip(ClipData.newPlainText("Mouse Link", item.textContent))
                 _statusBanner.value = "Copied to phone clipboard"
             } else if (item.contentType == "image" && !item.imagePath.isNullOrBlank()) {
                 val file = File(item.imagePath)
                 if (file.exists()) {
                     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-                    systemClipboard.setPrimaryClip(ClipData.newUri(context.contentResolver, "Mouse Link Image", uri))
+                    getSystemClipboard()?.setPrimaryClip(ClipData.newUri(context.contentResolver, "Mouse Link Image", uri))
                     _statusBanner.value = "Copied image to phone clipboard"
                 }
             }
@@ -286,7 +289,7 @@ class ClipboardSyncEngine(
     }
 
     private fun readSystemClipboardSnapshot(): Pair<String?, Uri?>? {
-        val clip = runCatching { systemClipboard.primaryClip }.getOrNull() ?: return null
+        val clip = runCatching { getSystemClipboard()?.primaryClip }.getOrNull() ?: return null
         if (clip.itemCount <= 0) return null
         val item = clip.getItemAt(0)
         val txt = item.text?.toString()

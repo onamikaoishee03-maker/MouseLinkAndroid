@@ -20,16 +20,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Cast
-import androidx.compose.material.icons.rounded.ContentPasteGo
-import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.LaptopWindows
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.TouchApp
-import androidx.compose.material.icons.rounded.Wifi
-import androidx.compose.material.icons.rounded.Cable
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -52,6 +42,7 @@ import com.tuhinislam.mouselink.core.data.ManagedPeer
 import com.tuhinislam.mouselink.core.network.ActiveTransferItem
 import com.tuhinislam.mouselink.core.network.LocalInterfaceInfo
 import com.tuhinislam.mouselink.ui.theme.LocalMouseLinkPalette
+import com.tuhinislam.mouselink.ui.theme.MouseLinkIcons
 import com.tuhinislam.mouselink.ui.theme.MouseLinkLogoBadge
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -128,7 +119,7 @@ fun DashboardScreen(
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.weight(1f)
                         ) {
-                            Icon(Icons.Rounded.ContentPasteGo, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(MouseLinkIcons.ContentPasteGo, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("Send Clipboard", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         }
@@ -137,7 +128,7 @@ fun DashboardScreen(
                             border = BorderStroke(1.dp, pal.border),
                             shape = RoundedCornerShape(14.dp)
                         ) {
-                            Icon(Icons.Rounded.Refresh, contentDescription = null, tint = pal.text, modifier = Modifier.size(18.dp))
+                            Icon(MouseLinkIcons.Refresh, contentDescription = null, tint = pal.text, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("Reset", color = pal.text, fontSize = 13.sp)
                         }
@@ -182,7 +173,7 @@ fun DashboardScreen(
                     color = pal.text
                 )
                 FilledTonalButton(onClick = onScanNearby) {
-                    Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(MouseLinkIcons.Search, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
                     Text("Scan Nearby", fontSize = 12.sp)
                 }
@@ -203,7 +194,7 @@ fun DashboardScreen(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Icon(
-                            Icons.Rounded.LaptopWindows,
+                            MouseLinkIcons.LaptopWindows,
                             contentDescription = null,
                             tint = pal.accent,
                             modifier = Modifier.size(40.dp)
@@ -286,7 +277,7 @@ fun DashboardScreen(
                                 colors = ButtonDefaults.buttonColors(containerColor = pal.accent),
                                 shape = RoundedCornerShape(12.dp)
                             ) {
-                                Icon(Icons.Rounded.Cast, contentDescription = null, modifier = Modifier.size(17.dp))
+                                Icon(MouseLinkIcons.Cast, contentDescription = null, modifier = Modifier.size(17.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text("Cast Screen", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                             }
@@ -294,7 +285,7 @@ fun DashboardScreen(
                                 onClick = { onOpenTrackpad(peer) },
                                 shape = RoundedCornerShape(12.dp)
                             ) {
-                                Icon(Icons.Rounded.TouchApp, contentDescription = null, modifier = Modifier.size(17.dp))
+                                Icon(MouseLinkIcons.TouchApp, contentDescription = null, modifier = Modifier.size(17.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text("Trackpad", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                             }
@@ -303,7 +294,7 @@ fun DashboardScreen(
                                 border = BorderStroke(1.dp, pal.border),
                                 shape = RoundedCornerShape(12.dp)
                             ) {
-                                Icon(Icons.Rounded.FolderOpen, contentDescription = null, tint = pal.text, modifier = Modifier.size(17.dp))
+                                Icon(MouseLinkIcons.FolderOpen, contentDescription = null, tint = pal.text, modifier = Modifier.size(17.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text("Send Files", color = pal.text, fontSize = 13.sp)
                             }
@@ -332,7 +323,7 @@ private fun TransportPill(iface: LocalInterfaceInfo?) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
-                imageVector = if (isWired) Icons.Rounded.Cable else Icons.Rounded.Wifi,
+                imageVector = if (isWired) MouseLinkIcons.Cable else MouseLinkIcons.Wifi,
                 contentDescription = null,
                 tint = fg,
                 modifier = Modifier.size(14.dp)
